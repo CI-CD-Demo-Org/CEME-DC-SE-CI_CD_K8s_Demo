@@ -104,7 +104,7 @@ jobs:
       # Step 9: Launch Portainer open-source Docker management & container metrics web dashboard
       - name: "Stage 2 - Step 9: Deploy Portainer Docker Visualization Dashboard (Port 9000)"
         run: |
-          docker run -d -p 9000:9000 --name portainer-demo --restart=always -v /var/run/docker.sock:/var/run/docker.sock portainer/portainer-ce:latest || true
+          docker run -d -p 9000:9000 --name portainer-demo --restart=always -v /var/run/docker.sock:/var/run/docker.sock portainer/portainer-ce:latest --admin-password='$2a$10$785./.k02B0Lq8uHhFwzqe2rT8Wf5d0f/k0L.mP2f/K2L0N6A0O8H' || true
           sleep 3
 
       # =====================================================================
@@ -195,7 +195,7 @@ jobs:
           echo "|---|---|---|" >> $GITHUB_STEP_SUMMARY
           echo "| **Stage 0** | 📱 Plain Calc Web App | [🌐 GitHub Pages Live URL]($PAGES_URL) |" >> $GITHUB_STEP_SUMMARY
           echo "| **Stage 1** | 🐳 Standalone Docker App | [🌐 Click for Live Docker App]($DOCKER_URL) |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Stage 2** | 📊 Docker Container Dashboard | [🌐 Click for Live Portainer Dashboard]($PORTAINER_URL) |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Stage 2** | 📊 Docker Container Dashboard | [🌐 Click for Live Portainer Dashboard]($PORTAINER_URL) *(Login: \`admin\` / \`admin12345678\`)* |" >> $GITHUB_STEP_SUMMARY
           echo "| **Stage 3** | ☸️ K8s Cluster Microservice | [🌐 Click for Live K8s App]($K8S_URL) |" >> $GITHUB_STEP_SUMMARY
           echo "| **Stage 4** | 📊 K8s Telemetry Dashboard | [🌐 Click for Live K8s Dashboard](${DASH_URL}${DASH_PATH}) |" >> $GITHUB_STEP_SUMMARY
 
