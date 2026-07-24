@@ -140,14 +140,12 @@ jobs:
         run: |
           echo "======================================================="
           echo "🚀 STAGE 1 DEPLOYMENT ENDPOINTS:"
-          echo "Standalone Docker URL: http://127.0.0.1:3000/"
           echo "Live Render Cloud URL: https://ceme-dc-se-ci-cd-k8s-demo.onrender.com"
-          echo "API Cluster Info Endpoint: http://127.0.0.1:3000/api/cluster/info"
+          echo "Internal Runner Docker URL: http://127.0.0.1:3000/"
           echo "======================================================="
-          echo "### 🚀 Stage 1 Deployment Endpoint" >> $GITHUB_STEP_SUMMARY
-          echo "- **Standalone Docker Container URL**: \`http://127.0.0.1:3000/\`" >> $GITHUB_STEP_SUMMARY
-          echo "- **Live Render Cloud URL**: https://ceme-dc-se-ci-cd-k8s-demo.onrender.com" >> $GITHUB_STEP_SUMMARY
-          echo "- **API Cluster Info Endpoint**: \`http://127.0.0.1:3000/api/cluster/info\`" >> $GITHUB_STEP_SUMMARY
+          echo "### 🚀 Stage 1: Standalone Docker Cloud Deployment" >> $GITHUB_STEP_SUMMARY
+          echo "- **🌐 Live Render Cloud Container URL**: https://ceme-dc-se-ci-cd-k8s-demo.onrender.com" >> $GITHUB_STEP_SUMMARY
+          echo "- **Internal Runner Docker URL**: \`http://127.0.0.1:3000/\` (Internal container health check)" >> $GITHUB_STEP_SUMMARY
 
   # ==========================================
   # STAGE 2: KinD Kubernetes Automated Verification (:8080)
@@ -214,12 +212,14 @@ jobs:
         run: |
           echo "======================================================="
           echo "☸️ STAGE 2 DEPLOYMENT ENDPOINTS:"
-          echo "KinD Microservice Service URL: http://127.0.0.1:8080/"
-          echo "K8s Microservice API Endpoint: http://127.0.0.1:8080/api/cluster/info"
+          echo "Internal KinD Service URL: http://127.0.0.1:8080/"
+          echo "Internal K8s API Endpoint: http://127.0.0.1:8080/api/cluster/info"
           echo "======================================================="
-          echo "### ☸️ Stage 2 Deployment Endpoint" >> $GITHUB_STEP_SUMMARY
-          echo "- **KinD Microservice Service URL**: \`http://127.0.0.1:8080/\`" >> $GITHUB_STEP_SUMMARY
-          echo "- **K8s Microservice API Endpoint**: \`http://127.0.0.1:8080/api/cluster/info\`" >> $GITHUB_STEP_SUMMARY
+          echo "### ☸️ Stage 2: KinD Kubernetes Automated Verification" >> $GITHUB_STEP_SUMMARY
+          echo "- **Internal Runner Verification URL**: \`http://127.0.0.1:8080/\` (Verified internal health check)" >> $GITHUB_STEP_SUMMARY
+          echo "- **Internal K8s API Endpoint**: \`http://127.0.0.1:8080/api/cluster/info\`" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "> ℹ️ *Note: \`127.0.0.1\` is the internal runner loopback address used by the pipeline for automated integration testing. For the **live public HTTPS URL** to share with students, view **Stage 3** below!*" >> $GITHUB_STEP_SUMMARY
 
   # ==========================================
   # STAGE 3: Live Kubernetes Cluster, Telemetry & Dashboard Tunnels
