@@ -1,12 +1,7 @@
 name: Continuous Delivery Pipeline
 
-# Trigger conditions: Runs after the CI pipeline completes on 'main' branch or when manually launched via workflow_dispatch
+# Trigger conditions: Manual execution ONLY via workflow_dispatch (Manual Live Classroom Demo)
 on:
-  workflow_run:
-    workflows: ["CI/CD Pipeline with Antigravity Agent"]
-    branches: ["main"]
-    types:
-      - completed
   workflow_dispatch:
     inputs:
       demo_duration:
@@ -39,7 +34,6 @@ jobs:
   # ==========================================
   unified-ci-cd-demo:
     name: "Single-Runner CI/CD Pipeline & Live Classroom Demo"
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -221,9 +215,9 @@ jobs:
           echo "🌐 MASTER LIVE CI/CD DEMO ENDPOINTS:"
           echo "1. GitHub Pages Web App: $PAGES_URL"
           echo "2. Standalone Render Cloud Docker: https://ceme-dc-se-ci-cd-k8s-demo.onrender.com"
-          echo "3. Live Docker Tunnel (Port 3000): ${{ env.DOCKER_TUNNEL_URL }}"
-          echo "4. Live K8s Microservice Tunnel (Port 8080): ${{ env.K8S_TUNNEL_URL }}"
-          echo "5. Live K8s Dashboard Tunnel (Port 46723): ${{ env.DASHBOARD_TUNNEL_URL }}${DASH_PROXY_PATH}"
+          echo "3. Live Docker Tunnel (Port 3000): $DOCKER_TUNNEL_URL"
+          echo "4. Live K8s Microservice Tunnel (Port 8080): $K8S_TUNNEL_URL"
+          echo "5. Live K8s Dashboard Tunnel (Port 46723): ${DASHBOARD_TUNNEL_URL}${DASH_PROXY_PATH}"
           echo "======================================================="
           
           echo "# 🚀 Master Live CI/CD Demo Endpoints" >> $GITHUB_STEP_SUMMARY
@@ -232,20 +226,20 @@ jobs:
           echo "|---|---|---|" >> $GITHUB_STEP_SUMMARY
           echo "| **Stage 0** | 📱 Plain Calc Web App | [🌐 GitHub Pages Live URL]($PAGES_URL) |" >> $GITHUB_STEP_SUMMARY
           
-          if [ -n "${{ env.DOCKER_TUNNEL_URL }}" ]; then
-            echo "| **Stage 1** | 🐳 Standalone Cloud Docker | [🌐 Click for Live Render Cloud](https://ceme-dc-se-ci-cd-k8s-demo.onrender.com)<br>[🌐 Click for Live Runner Tunnel](${{ env.DOCKER_TUNNEL_URL }}) |" >> $GITHUB_STEP_SUMMARY
+          if [ -n "$DOCKER_TUNNEL_URL" ]; then
+            echo "| **Stage 1** | 🐳 Standalone Cloud Docker | [🌐 Click for Live Render Cloud](https://ceme-dc-se-ci-cd-k8s-demo.onrender.com)<br>[🌐 Click for Live Runner Tunnel]($DOCKER_TUNNEL_URL) |" >> $GITHUB_STEP_SUMMARY
           else
             echo "| **Stage 1** | 🐳 Standalone Cloud Docker | [🌐 Click for Live Render Cloud](https://ceme-dc-se-ci-cd-k8s-demo.onrender.com) |" >> $GITHUB_STEP_SUMMARY
           fi
 
-          if [ -n "${{ env.K8S_TUNNEL_URL }}" ]; then
-            echo "| **Stage 2** | ☸️ K8s Cluster Microservice | [🌐 Click for Live K8s App](${{ env.K8S_TUNNEL_URL }}) |" >> $GITHUB_STEP_SUMMARY
+          if [ -n "$K8S_TUNNEL_URL" ]; then
+            echo "| **Stage 2** | ☸️ K8s Cluster Microservice | [🌐 Click for Live K8s App]($K8S_TUNNEL_URL) |" >> $GITHUB_STEP_SUMMARY
           else
             echo "| **Stage 2** | ☸️ K8s Cluster Microservice | Local Port 8080 (Initializing...) |" >> $GITHUB_STEP_SUMMARY
           fi
 
-          if [ -n "${{ env.DASHBOARD_TUNNEL_URL }}" ]; then
-            echo "| **Stage 3** | 📊 K8s Telemetry Dashboard | [🌐 Click for Live K8s Dashboard](${{ env.DASHBOARD_TUNNEL_URL }}${DASH_PROXY_PATH}) |" >> $GITHUB_STEP_SUMMARY
+          if [ -n "$DASHBOARD_TUNNEL_URL" ]; then
+            echo "| **Stage 3** | 📊 K8s Telemetry Dashboard | [🌐 Click for Live K8s Dashboard](${DASHBOARD_TUNNEL_URL}${DASH_PROXY_PATH}) |" >> $GITHUB_STEP_SUMMARY
           else
             echo "| **Stage 3** | 📊 K8s Telemetry Dashboard | Local Port 46723 (Initializing...) |" >> $GITHUB_STEP_SUMMARY
           fi
