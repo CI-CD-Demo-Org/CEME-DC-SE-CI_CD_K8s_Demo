@@ -104,7 +104,8 @@ jobs:
       # Step 9: Launch Portainer open-source Docker management & container metrics web dashboard
       - name: "Stage 2 - Step 9: Deploy Portainer Docker Visualization Dashboard (Port 9000)"
         run: |
-          docker run -d -p 9000:9000 --name portainer-demo --restart=always -v /var/run/docker.sock:/var/run/docker.sock portainer/portainer-ce:latest --admin-password='$2a$10$785./.k02B0Lq8uHhFwzqe2rT8Wf5d0f/k0L.mP2f/K2L0N6A0O8H' || true
+          docker rm -f portainer-demo 2>/dev/null || true
+          docker run -d -p 9000:9000 --name portainer-demo --restart=always -v /var/run/docker.sock:/var/run/docker.sock portainer/portainer-ce:latest --admin-password='$2b$10$tMQQNgmy.gtpNqbpNtM6bOcjCkGunoqIeMieksE3Cscfs1izFw2O6'
           sleep 3
 
       # =====================================================================
