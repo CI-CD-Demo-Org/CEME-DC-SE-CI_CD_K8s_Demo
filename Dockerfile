@@ -8,6 +8,7 @@ RUN npm ci --only=production
 FROM node:24-alpine
 WORKDIR /app
 ENV NODE_ENV=production
+ENV DOCKER_CONTAINER=true
 ENV PORT=3000
 
 # Security: Run application as non-root user

@@ -30,6 +30,8 @@ spec:
         - containerPort: 3000
           name: http
         env:
+        - name: DEPLOYMENT_ENV
+          value: "kubernetes"
         # Downward API: Mount Pod & Node Metadata into Environment Variables
         - name: POD_NAME
           valueFrom:

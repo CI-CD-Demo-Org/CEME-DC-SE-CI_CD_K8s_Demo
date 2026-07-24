@@ -16,18 +16,18 @@
         <span class="logo-icon" id="logo-icon">☸️</span>
         <div>
           <h1 id="app-title">Web Calculator & Microservice</h1>
-          <p class="subtitle" id="app-subtitle">Kubernetes Load Balanced Microservice • Docker Containerized</p>
+          <p class="subtitle" id="app-subtitle"><span id="target-stage-tag">Stage 0 - Stage 5</span> • <span id="target-env-tag">Detecting Deployment Target...</span></p>
         </div>
       </div>
-      <div class="status-badge">
+      <div class="status-badge" id="deploy-target-badge">
         <span class="pulse-dot"></span>
-        <span id="pipeline-status">Service Operational</span>
+        <span id="pipeline-status">Detecting Target...</span>
       </div>
     </header>
 
     <div class="live-event-banner" id="live-event-banner">
       <span class="event-sparkle" id="banner-icon">🚀</span>
-      <span id="banner-text">Live Kubernetes Deployment • Namespace: <code>ci-cd-demo</code> • Service: <code>ClusterIP:80</code></span>
+      <span id="banner-text">Target: <code>Detecting Environment...</code></span>
     </div>
 
     <main class="main-content">
@@ -61,62 +61,36 @@
         </div>
       </section>
 
-      <!-- Live Kubernetes Cluster Topology & Visualizer Dashboard -->
+      <!-- Live Deployment Environment & Cluster Telemetry Dashboard -->
       <section class="card cluster-card">
         <div class="cluster-card-header">
-          <h2>⚡ Live Kubernetes Cluster Topology</h2>
-          <span class="badge k8s-badge" id="k8s-mode-badge">Cluster Mode: Active</span>
+          <h2 id="env-card-title">⚡ Live Deployment Environment Telemetry</h2>
+          <span class="badge k8s-badge" id="k8s-mode-badge">Target: Detecting...</span>
         </div>
-        <p class="card-desc">Real-time pod replica visualization & load balancing activity behind the web calculator</p>
+        <p class="card-desc" id="env-card-desc">Real-time deployment environment classification, container state & pod metadata</p>
 
-        <!-- Pod Replicas Topology Grid -->
+        <!-- Pod Replicas / Container Telemetry Grid -->
         <div class="pods-grid" id="pods-grid">
           <div class="pod-card" id="pod-card-1" data-pod-id="pod-1">
             <div class="pod-header">
-              <span class="pod-status-dot green"></span>
-              <span class="pod-title" id="pod-name-1">calculator-pod-1</span>
+              <span class="pod-status-dot green" id="dot-1"></span>
+              <span class="pod-title" id="pod-name-1">Detecting Target...</span>
             </div>
             <div class="pod-body">
-              <p><strong>Host Node:</strong> <span id="pod-node-1" class="mono">node-01</span></p>
-              <p><strong>Pod IP:</strong> <span id="pod-ip-1" class="mono">10.244.0.5</span></p>
-              <p><strong>Status:</strong> <span class="badge badge-success">Running</span></p>
+              <p><strong>Deployment Mode:</strong> <span id="pod-node-1" class="mono">Checking...</span></p>
+              <p><strong>Endpoint / IP:</strong> <span id="pod-ip-1" class="mono">Initializing...</span></p>
+              <p><strong>Status:</strong> <span class="badge badge-success" id="pod-status-1">Active</span></p>
             </div>
-            <div class="pod-traffic-indicator" id="pod-traffic-1">Last Served</div>
-          </div>
-
-          <div class="pod-card" id="pod-card-2" data-pod-id="pod-2">
-            <div class="pod-header">
-              <span class="pod-status-dot green"></span>
-              <span class="pod-title" id="pod-name-2">calculator-pod-2</span>
-            </div>
-            <div class="pod-body">
-              <p><strong>Host Node:</strong> <span id="pod-node-2" class="mono">node-02</span></p>
-              <p><strong>Pod IP:</strong> <span id="pod-ip-2" class="mono">10.244.0.6</span></p>
-              <p><strong>Status:</strong> <span class="badge badge-success">Running</span></p>
-            </div>
-            <div class="pod-traffic-indicator" id="pod-traffic-2">Last Served</div>
-          </div>
-
-          <div class="pod-card" id="pod-card-3" data-pod-id="pod-3">
-            <div class="pod-header">
-              <span class="pod-status-dot green"></span>
-              <span class="pod-title" id="pod-name-3">calculator-pod-3</span>
-            </div>
-            <div class="pod-body">
-              <p><strong>Host Node:</strong> <span id="pod-node-3" class="mono">node-01</span></p>
-              <p><strong>Pod IP:</strong> <span id="pod-ip-3" class="mono">10.244.0.7</span></p>
-              <p><strong>Status:</strong> <span class="badge badge-success">Running</span></p>
-            </div>
-            <div class="pod-traffic-indicator" id="pod-traffic-3">Last Served</div>
+            <div class="pod-traffic-indicator" id="pod-traffic-1">Live Endpoint</div>
           </div>
         </div>
 
-        <!-- Serving Pod Banner -->
+        <!-- Serving Pod / Environment Telemetry Banner -->
         <div class="serving-pod-banner" id="serving-pod-banner">
-          <span class="pulse-icon">📡</span>
+          <span class="pulse-icon" id="serving-icon">📡</span>
           <div class="banner-text">
-            <strong>Serving Pod:</strong> <span id="serving-pod-name" class="highlight-pod">calculator-pod-1</span>
-            <span class="meta-tag" id="serving-pod-details">Node: node-01 | IP: 10.244.0.5</span>
+            <strong>Active Target:</strong> <span id="serving-pod-name" class="highlight-pod">Detecting Runtime...</span>
+            <span class="meta-tag" id="serving-pod-details">Checking environment metadata...</span>
           </div>
         </div>
       </section>
