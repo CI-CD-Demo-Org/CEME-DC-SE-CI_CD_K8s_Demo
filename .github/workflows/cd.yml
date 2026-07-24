@@ -148,11 +148,11 @@ jobs:
           
           # Launch Tunnel 1: Standalone Docker (Port 3000)
           /tmp/cloudflared tunnel --url http://127.0.0.1:3000 > /tmp/tunnel_docker.log 2>&1 &
-          sleep 2
+          sleep 3
           
           # Launch Tunnel 2: K8s Microservice App (Port 8080)
           /tmp/cloudflared tunnel --url http://127.0.0.1:8080 > /tmp/tunnel_k8s.log 2>&1 &
-          sleep 2
+          sleep 3
           
           # Launch Tunnel 3: K8s Telemetry Dashboard Proxy (Port 46723)
           /tmp/cloudflared tunnel --url http://127.0.0.1:46723 > /tmp/tunnel_dash.log 2>&1 &
@@ -187,21 +187,7 @@ jobs:
           echo "K8S_TUNNEL_URL=$K8S_TUNNEL" >> $GITHUB_ENV
           echo "DASHBOARD_TUNNEL_URL=$DASH_TUNNEL" >> $GITHUB_ENV
 
-      # Step 16: Dump telemetry summary report artifact
-      - name: Generate Telemetry Summary Artifact
-        run: |
-          mkdir -p telemetry_output
-          kubectl get all -A > telemetry_output/cluster_resources.txt
-          kubectl get nodes -o wide > telemetry_output/cluster_nodes.txt
-
-      # Step 17: Upload cluster telemetry logs as build artifact
-      - name: Upload Telemetry Report Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: k8s-telemetry-report
-          path: telemetry_output/
-
-      # Step 18: Output Master Live Demo Endpoints Summary Table to GitHub Step Summary
+      # Step 16: Output Master Live Demo Endpoints Summary Table & Top-Level Notice Banners
       - name: Output Master Live Demo Endpoints Summary
         run: |
           DASH_PROXY_PATH="/api/v1/namespaces/kubernetes-dashboard/services/https:kubernetes-dashboard:/proxy/#/workloads?namespace=ci-cd-demo"
@@ -215,6 +201,13 @@ jobs:
           echo "4. Live K8s Dashboard Tunnel (Port 46723): ${DASHBOARD_TUNNEL_URL}${DASH_PROXY_PATH}"
           echo "======================================================="
           
+          # TOP OF SCREEN NOTICE BANNERS (Appears at top of workflow overview page)
+          echo "::notice title=📱 Stage 0 Plain Calc Web App::$PAGES_URL"
+          [ -n "$DOCKER_TUNNEL_URL" ] && echo "::notice title=🐳 Stage 1 Standalone Docker App::$DOCKER_TUNNEL_URL"
+          [ -n "$K8S_TUNNEL_URL" ] && echo "::notice title=☸️ Stage 2 K8s Microservice App::$K8S_TUNNEL_URL"
+          [ -n "$DASHBOARD_TUNNEL_URL" ] && echo "::notice title=📊 Stage 3 K8s Telemetry Dashboard::${DASHBOARD_TUNNEL_URL}${DASH_PROXY_PATH}"
+
+          # MASTER SUMMARY TABLE (Appears on Summary Tab & Step Logs)
           echo "# 🚀 Master Live CI/CD Demo Endpoints" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "| Stage | Demo Target | Live Public Endpoint / URL |" >> $GITHUB_STEP_SUMMARY
@@ -238,6 +231,22 @@ jobs:
           else
             echo "| **Stage 3** | 📊 K8s Telemetry Dashboard | Local Port 46723 (Initializing...) |" >> $GITHUB_STEP_SUMMARY
           fi
+
+      # Step 17: Dump telemetry summary report artifact
+      - name: Generate Telemetry Summary Artifact
+        run: |
+          mkdir -p telemetry_output
+          kubectl get all -A > telemetry_output/cluster_resources.txt
+          kubectl get nodes -o wide > telemetry_output/cluster_nodes.txt
+
+      # Step 18: Instant Upload of cluster telemetry logs as build artifact
+      - name: Upload Telemetry Report Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: k8s-telemetry-report
+          path: telemetry_output/
+          compression-level: 0
+          retention-days: 1
 
       # Step 19: DEMO KEEP-ALIVE PAUSE
       - name: Demo Keep-Alive Pause
