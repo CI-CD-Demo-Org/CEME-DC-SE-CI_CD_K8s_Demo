@@ -1,4 +1,4 @@
-name: CI/CD Pipeline with Antigravity Agent
+name: Continuous Integration Pipeline
 
 on:
   push:
@@ -34,93 +34,20 @@ jobs:
       - name: Run Tests
         run: npm test
 
-      # Build Docker Container Image
+      # Build Docker Container Image to verify Dockerfile compilation sanity
       - name: Build Docker Image
         run: docker build -t ceme-calculator-demo:${{ github.sha }} .
 
-      # Test Docker Container Execution & Telemetry Endpoint
-      - name: Test Docker Container Startup
+      # WHY WE RUN FOLLOWING STEP:
+      # Building an image is not enough — we must verify the container boots cleanly and serves HTTP API traffic.
+      # This step acts as a "Shift-Left" CI Quality Gate:
+      # 1. Spawns a transient background container instance on port 3000.
+      # 2. Issues an HTTP curl probe to /api/cluster/info to verify the Express server starts, binds to port 3000, and returns valid JSON telemetry.
+      # 3. Catches runtime failures (e.g. missing files, broken entrypoints, syntax crashes) BEFORE pushing to Container Registry (ghcr.io) or Kubernetes in CD.
+      # 4. Cleans up the test container to leave the runner environment 100% clean.
+      - name: Test Docker Container Startup & Telemetry Endpoint
         run: |
           docker run -d --name test-app -p 3000:3000 ceme-calculator-demo:${{ github.sha }}
           sleep 3
           curl -f http://localhost:3000/api/cluster/info || exit 1
           docker stop test-app && docker rm test-app
-
-  antigravity-audit:
-    name: Antigravity Code Audit
-    # Set to true (or remove if false) to re-enable Antigravity AI Code Audit
-    if: false
-    needs: build-and-test
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    env:
-      ANTIGRAVITY_TOKEN: ${{ secrets.ANTIGRAVITY_TOKEN }}
-    
-    steps:
-      # Checkout the repository code to the runner
-      - name: Checkout Code
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref }}
-
-
-      # Download, install, and add the Antigravity CLI ('agy') to the runner's PATH
-      - name: Install Antigravity CLI
-        if: env.ANTIGRAVITY_TOKEN != ''
-        run: |
-          # Fetch and execute the official installation script
-          curl -fsSL https://antigravity.google/cli/install.sh | bash
-          # Add the installation path to GITHUB_PATH to make 'agy' available in subsequent steps
-          echo "$HOME/.local/bin" >> $GITHUB_PATH
-
-      # Setup local credential file for the CLI using the repository secret
-      - name: Configure Credentials
-        if: env.ANTIGRAVITY_TOKEN != ''
-        run: |
-          mkdir -p $HOME/.gemini/antigravity-cli
-          if [[ "$ANTIGRAVITY_TOKEN" =~ ^\{ ]]; then
-            printf '%s\n' "$ANTIGRAVITY_TOKEN" > $HOME/.gemini/antigravity-cli/antigravity-oauth-token
-          else
-            printf '{"token":{"access_token":"","token_type":"Bearer","refresh_token":"%s","expiry":"0001-01-01T00:00:00Z"},"auth_method":"consumer"}\n' "$ANTIGRAVITY_TOKEN" > $HOME/.gemini/antigravity-cli/antigravity-oauth-token
-          fi
-          chmod 600 $HOME/.gemini/antigravity-cli/antigravity-oauth-token
-
-
-      # Run a headless AI audit using the 'agy' CLI and save it to audit_report.md
-      - name: Run Automated Audit
-        if: env.ANTIGRAVITY_TOKEN != ''
-        run: |
-          # Initialize the markdown file with a header
-          echo "### Antigravity AI Code Audit Report" > audit_report.md
-          # Append the generation timestamp to the file
-          echo "Generated on: $(date)" >> audit_report.md
-          # Add a blank spacing line
-          echo "" >> audit_report.md
-          # Run non-interactive agent audit print mode to output markdown report
-          agy --print "Perform a code quality, architecture, and structure review on the repository. Highlight code cleanliness, test coverage, and adherence to AGENTS.md instructions. Format the output in Markdown." --dangerously-skip-permissions >> audit_report.md
-
-
-      # Commit and push the generated audit report back to the repository
-      - name: Commit and Push Audit Report
-        if: env.ANTIGRAVITY_TOKEN != ''
-        env:
-          TARGET_REF: ${{ github.event.pull_request.head.ref || github.ref_name }}
-        run: |
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "github-actions[bot]@users.noreply.github.com"
-          git add audit_report.md
-          git diff-index --quiet HEAD || git commit -m "docs: update Antigravity AI Code Audit Report [skip ci]"
-          git push origin HEAD:refs/heads/"$TARGET_REF"
-
-
-
-      # Upload the generated report file as a GitHub Actions build artifact
-      - name: Upload Audit Report
-        if: env.ANTIGRAVITY_TOKEN != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: audit-report
-          path: audit_report.md
-
-

@@ -8,13 +8,29 @@ An enterprise-grade demonstration of a **containerized Node.js microservice**, *
 
 ---
 
+## 🧠 DevOps Concept: Continuous Delivery vs. Continuous Deployment
+
+A core architectural principle demonstrated in this repository is the formal distinction between **Continuous Delivery** and **Continuous Deployment**:
+
+| DevOps Concept | Continuous Integration (CI) | Continuous Delivery (CD - This Repo) | Continuous Deployment |
+|---|---|---|---|
+| **Pipeline Trigger** | Automated on `push` / `pull_request` | **Manual Approval Gate** (`workflow_dispatch`) | 100% Automated on every push |
+| **Primary Goal** | Verifies tests, linting & Docker builds | **Release-Ready State** with explicit deployment authorization | Instant live production deployment |
+| **Role in This Lab** | Validates code quality & container build | **Deploys KinD K8s microservice & SSH runner terminal** upon instructor/student approval | N/A |
+
+### Why We Kept the CD Pipeline Manual (`workflow_dispatch`)
+1. **Enterprise Approval Gate**: Enterprise Continuous Delivery mandates that while software is always kept in a deployable, release-ready state, pushing to live environments requires explicit human authorization/permission.
+2. **Interactive Session & Resource Control**: Manual triggering allows students and instructors to choose exactly when to initialize the live KinD Kubernetes cluster, Portainer dashboard, Cloudflare tunnels, and SSH debugging session for classroom demonstration.
+
+---
+
 ## 📌 Project Overview & Architecture
 
 This repository demonstrates how a web application progresses through 6 stages of modern DevOps deployment:
 
 ```mermaid
 graph TD
-    A[Student Repository / Codespaces] -->|workflow_dispatch| B[GitHub Actions Runner VM]
+    A[Student Repository / Codespaces] -->|workflow_dispatch Approval| B[GitHub Actions Runner VM]
     subgraph Progression Stages
         B --> Stage0[Stage 0: GitHub Pages Static CDN]
         B --> Stage1[Stage 1: Standalone Docker ghcr.io :3000]
@@ -54,8 +70,8 @@ The web application UI dynamically inspects its runtime environment and displays
 ```
 ├── .github/
 │   └── workflows/
-│       ├── ci.yml            # CI workflow: test, lint, docker check
-│       └── cd.yml            # CD workflow: GHCR push, Pages, KinD K8s, Cloudflare, SSH tmate
+│       ├── ci.yml            # Automated CI workflow: test, lint, docker check
+│       └── cd.yml            # Continuous Delivery workflow: GHCR, KinD K8s, Cloudflare, SSH tmate
 ├── docs/                     # Student documentation & tutorials
 │   ├── STUDENT_TUTORIAL.md   # Hands-on Markdown lab tutorial & rubric
 │   └── STUDENT_TUTORIAL.docx # Formatted Microsoft Word lab tutorial

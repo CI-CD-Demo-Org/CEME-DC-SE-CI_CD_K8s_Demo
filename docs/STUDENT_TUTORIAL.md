@@ -6,6 +6,20 @@
 
 ---
 
+## 🧠 DevOps Core Concept: Continuous Delivery vs. Continuous Deployment
+
+Before starting the lab, understand the essential difference between **Continuous Delivery** and **Continuous Deployment**:
+
+- **Continuous Integration (CI)**: Automatically builds, lints (`npm run lint`), and tests (`npm test`) every code commit to ensure code quality.
+- **Continuous Delivery (CD - This Lab)**: Keeps the software in a **100% release-ready state**, but deployment to live environments requires a **Manual Approval Gate** (`workflow_dispatch`).
+- **Continuous Deployment**: Pushes every passing commit directly to live production with **zero human intervention**.
+
+### Why is Continuous Delivery (Manual Trigger) Used in This Lab?
+1. **Enterprise Authorization Gate**: Production deployments in enterprise IT require explicit human authorization before releasing live workloads.
+2. **Resource & Session Control**: Allows students and instructors to choose exactly when to launch the 15-to-60 minute live presentation session, KinD Kubernetes cluster, and SSH terminal.
+
+---
+
 ## 📌 Executive Summary & Architecture Overview
 
 In this lab, you will deploy a multi-stage **Node.js Web Calculator & Microservice** using GitHub Actions, Docker, KinD (Kubernetes-in-Docker), and Cloudflare Tunnels. 
@@ -138,7 +152,8 @@ To receive full credit for this assignment, you must capture and submit **5 requ
 
 ---
 
-## ✍️ Student Submission Checklist
+## ✍️ Student Submission Checklist & Reflection Questions
 - [ ] Submitted PDF / Word Report containing all **5 required snapshots**.
-- [ ] Pasted the text outputs of `docker ps` and `kubectl get pods -n ci-cd-demo`.
-- [ ] Answered short reflection question: *How does Kubernetes load-balance traffic across 3 pod replicas?*
+- [ ] Pasted text output of `docker ps` and `kubectl get pods -n ci-cd-demo`.
+- [ ] **Reflection Q1**: *What is the fundamental difference between Continuous Delivery and Continuous Deployment, and why is CD kept manual in this lab?*
+- [ ] **Reflection Q2**: *How does Kubernetes load-balance incoming HTTP requests across 3 pod replicas in the `ci-cd-demo` namespace?*
