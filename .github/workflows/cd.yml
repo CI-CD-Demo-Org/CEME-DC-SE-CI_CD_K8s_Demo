@@ -10,6 +10,11 @@ on:
         default: '15'
         type: choice
         options: ['15', '30', '60', '5', '0']
+      enable_terminal:
+        description: 'Enable Interactive Runner Bash Terminal (SSH from Codespaces)'
+        required: false
+        default: false
+        type: boolean
 
 # Minimal required GitHub token permissions for building container images and publishing GitHub Pages
 permissions:
@@ -200,16 +205,28 @@ jobs:
           echo "| **Stage 3** | ☸️ K8s Cluster Microservice | [🌐 Click for Live K8s App]($K8S_URL) |" >> $GITHUB_STEP_SUMMARY
           echo "| **Stage 4** | 📊 K8s Telemetry Dashboard | [🌐 Click for Live K8s Dashboard](${DASH_URL}${DASH_PATH}) |" >> $GITHUB_STEP_SUMMARY
 
-      # Step 15: Keep the pipeline active for the selected classroom presentation duration (15, 30, or 60 minutes)
-      - name: "Stage 5 - Step 15: Demo Keep-Alive Pause"
+      # Step 15: Launch Interactive Runner Bash Terminal for live Docker & Kubectl CLI exploration from Codespaces
+      - name: "Stage 5 - Step 15: Launch Interactive Runner Bash Terminal"
+        if: ${{ inputs.enable_terminal == true }}
+        uses: mxschmitt/action-tmate@v3
+        with:
+          detached: true
+
+      # Step 16: Keep the pipeline active for the selected classroom presentation duration (15, 30, or 60 minutes)
+      - name: "Stage 5 - Step 16: Demo Keep-Alive Loop"
         env:
           DEMO_DURATION: ${{ inputs.demo_duration }}
         run: |
           DURATION="${DEMO_DURATION:-15}"
           if [ "$DURATION" -gt 0 ]; then
+            END_TIME=$(( $(date +%s) + DURATION * 60 ))
             echo "======================================================="
-            echo "⏱️ DEMO KEEP-ALIVE ACTIVE: Keeping endpoints open for $DURATION minute(s)..."
+            echo "⏱️ DEMO KEEP-ALIVE ACTIVE: Keeping endpoints & runner open for $DURATION minute(s)..."
             echo "======================================================="
-            echo "To stop early, click the red 'Cancel run' button at the top right of this screen."
-            sleep $(( DURATION * 60 ))
+            echo "To stop early, click the red 'Cancel run' button at the top right of the GitHub Actions UI."
+            while [ $(date +%s) -lt $END_TIME ]; do
+              REMAINING=$(( (END_TIME - $(date +%s)) / 60 ))
+              echo "[$(date +'%H:%M:%S')] 🟢 Runner & Interactive Terminal active (${REMAINING} min remaining)..."
+              sleep 30
+            done
           fi

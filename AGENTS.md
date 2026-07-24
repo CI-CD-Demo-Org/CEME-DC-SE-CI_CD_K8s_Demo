@@ -25,4 +25,7 @@ Follow these instructions during autonomous or semi-autonomous execution:
 ## 5. CI/CD & Secret Resilience
 - **Kubeconfig Normalization**: In GitHub Actions deployment workflows (`.github/workflows/cd.yml`), normalize `KUBECONFIG` secrets (strip outer quotes, decode Base64, and unescape JSON) before passing to `kubectl`.
 - **Graceful Fallback**: If `KUBECONFIG` is unconfigured or invalid, log a workflow notice (`::notice::`) and skip cluster deployment cleanly so CI/CD image build and site packaging finish with 100% success.
+- **Portainer Credential Pre-configuration**: Pre-configure Portainer admin credentials using a verified bcrypt password hash (`--admin-password`) in automated scripts to bypass Portainer's 5-minute security setup timeout window.
+- **Clean Container Lifecycle**: Always clean up pre-existing container instances (`docker rm -f <container-name>`) prior to initialization to guarantee clean database initialization and prevent container name conflicts.
+
 
