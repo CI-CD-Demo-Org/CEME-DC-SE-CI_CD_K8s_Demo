@@ -26,47 +26,61 @@ concurrency:
 jobs:
   # =========================================================================
   # SINGLE-RUNNER EDUCATIONAL CI/CD PIPELINE & LIVE CLASSROOM DEMO
+  # Executes Stage 0 through Stage 4 sequentially on one single runner VM.
   # =========================================================================
   educational-cd-pipeline:
-    name: "Educational CI/CD Pipeline (Stage 0 to Stage 3)"
+    name: "Educational CI/CD Pipeline (Stage 0 to Stage 4)"
     runs-on: ubuntu-latest
     environment:
       name: github-pages
     steps:
-      # Step 1: Checkout repository source code onto the runner VM
-      - name: "Step 1: Checkout Source Code"
+      # =====================================================================
+      # PIPELINE INITIALIZATION & STAGE 0
+      # STAGE 0: Static Web Application Deployment (GitHub Pages CDN)
+      # Meaning: Demonstrates fundamental CD by compiling frontend static assets
+      # (HTML/CSS/JS) and publishing them directly to a global Content Delivery Network.
+      # =====================================================================
+
+      # Step 1: Clone the repository source code onto the GitHub runner VM
+      - name: "Stage 0 - Step 1: Checkout Source Code"
         uses: actions/checkout@v4
 
-      # Step 2: Convert repository name to lowercase (required for Docker image tags)
-      - name: "Step 2: Lowercase Repository Name"
+      # Step 2: Convert repository name to lowercase (Docker image tag names must be lowercase according to OCI specs)
+      - name: "Stage 0 - Step 2: Lowercase Repository Name"
         id: repo
         run: echo "repo=${GITHUB_REPOSITORY,,}" >> $GITHUB_OUTPUT
 
-      # Step 3: STAGE 0 - Build & Package Static Web App for GitHub Pages
-      - name: "Stage 0: Package Web App for GitHub Pages"
+      # Step 3: Package the public static HTML/CSS/JS files into an artifact for GitHub Pages
+      - name: "Stage 0 - Step 3: Package Web App for GitHub Pages"
         uses: actions/upload-pages-artifact@v3
         with:
           path: public
 
-      # Step 4: STAGE 0 - Publish Static Web App to GitHub Pages CDN
-      - name: "Stage 0: Deploy Web App to GitHub Pages CDN"
+      # Step 4: Publish the packaged static web app directly onto GitHub Pages CDN
+      - name: "Stage 0 - Step 4: Deploy Web App to GitHub Pages CDN"
         id: deployment
         uses: actions/deploy-pages@v4
 
-      # Step 5: Authenticate with GitHub Container Registry (ghcr.io)
-      - name: "Step 5: Log in to GitHub Container Registry"
+      # =====================================================================
+      # STAGE 1: Standalone Docker Containerization & Execution (Port 3000)
+      # Meaning: Demonstrates containerization by building an image from Dockerfile,
+      # pushing it to GitHub Container Registry (ghcr.io), and running a standalone container.
+      # =====================================================================
+
+      # Step 5: Authenticate with GitHub Container Registry (ghcr.io) using built-in GITHUB_TOKEN secret
+      - name: "Stage 1 - Step 5: Log in to GitHub Container Registry"
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Step 6: Initialize Docker Buildx engine
-      - name: "Step 6: Set up Docker Buildx"
+      # Step 6: Initialize Docker Buildx engine for multi-platform container image builds
+      - name: "Stage 1 - Step 6: Set up Docker Buildx Engine"
         uses: docker/setup-buildx-action@v3
 
-      # Step 7: STAGE 1 - Build Docker image from ./Dockerfile & push to GHCR
-      - name: "Stage 1: Build & Push Docker Image to GHCR"
+      # Step 7: Build the application container image from ./Dockerfile and push it to ghcr.io
+      - name: "Stage 1 - Step 7: Build & Push Docker Image to GHCR"
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -74,22 +88,41 @@ jobs:
           push: true
           tags: ghcr.io/${{ steps.repo.outputs.repo }}:latest
 
-      # Step 8: STAGE 1 - Run Standalone Docker Container locally on Port 3000
-      - name: "Stage 1: Launch Standalone Docker Container (Port 3000)"
+      # Step 8: Start the standalone Docker container locally on port 3000 and run curl health check
+      - name: "Stage 1 - Step 8: Launch Standalone Docker Container (Port 3000)"
         run: |
           docker run -d -p 3000:3000 --name standalone-calc ghcr.io/${{ steps.repo.outputs.repo }}:latest
           sleep 3
           curl -f http://127.0.0.1:3000/
 
-      # Step 9: STAGE 2 - Provision Ephemeral KinD Kubernetes Cluster
-      - name: "Stage 2: Create Ephemeral KinD Kubernetes Cluster"
+      # =====================================================================
+      # STAGE 2: Docker Container Telemetry & Visualization Dashboard (Port 9000)
+      # Meaning: Demonstrates single-container observability and container metrics
+      # (CPU, RAM, Processes, Logs) using Portainer open-source Docker management UI.
+      # =====================================================================
+
+      # Step 9: Launch Portainer open-source Docker management & container metrics web dashboard
+      - name: "Stage 2 - Step 9: Deploy Portainer Docker Visualization Dashboard (Port 9000)"
+        run: |
+          docker run -d -p 9000:9000 --name portainer-demo --restart=always -v /var/run/docker.sock:/var/run/docker.sock portainer/portainer-ce:latest || true
+          sleep 3
+
+      # =====================================================================
+      # STAGE 3: Kubernetes Cluster & Microservice Deployment (Port 8080)
+      # Meaning: Demonstrates container orchestration by provisioning an ephemeral KinD 
+      # (Kubernetes-in-Docker) cluster and applying declarative YAML manifests 
+      # (Namespace, Deployment, Service) for load-balanced microservices.
+      # =====================================================================
+
+      # Step 10: Spin up a local ephemeral Kubernetes-in-Docker (KinD) cluster named 'ci-cd-demo-cluster'
+      - name: "Stage 3 - Step 10: Create Ephemeral KinD Kubernetes Cluster"
         uses: helm/kind-action@v1.12.0
         with:
           cluster_name: ci-cd-demo-cluster
           wait: 120s
 
-      # Step 10: STAGE 2 - Load Docker image into KinD cluster nodes & deploy app microservice
-      - name: "Stage 2: Deploy Kubernetes Microservice (Port 8080)"
+      # Step 11: Import Docker image into KinD cluster nodes and apply declarative YAML manifests
+      - name: "Stage 3 - Step 11: Deploy Kubernetes Microservice (Port 8080)"
         run: |
           kind load docker-image ghcr.io/${{ steps.repo.outputs.repo }}:latest --name ci-cd-demo-cluster
           kubectl apply -f k8s/namespace.yaml
@@ -99,8 +132,14 @@ jobs:
           kubectl port-forward svc/calculator-service 8080:80 -n ci-cd-demo &
           sleep 3
 
-      # Step 11: STAGE 3 - Deploy Official Kubernetes Web UI Dashboard (with 1-Click Skip Login)
-      - name: "Stage 3: Deploy Kubernetes Web UI Dashboard (Port 46723)"
+      # =====================================================================
+      # STAGE 4: Kubernetes Infrastructure Telemetry & Web Dashboard (Port 46723)
+      # Meaning: Demonstrates cluster observability and infrastructure monitoring 
+      # by deploying the official Kubernetes Web UI Dashboard with 1-click Skip authentication.
+      # =====================================================================
+
+      # Step 12: Deploy Kubernetes Web UI Dashboard with 1-click Skip login and cluster-admin rights
+      - name: "Stage 4 - Step 12: Deploy Kubernetes Web UI Dashboard (Port 46723)"
         run: |
           kubectl apply -f https://raw.githubusercontent.com/kubernetes/dashboard/v2.7.0/aio/deploy/recommended.yaml
           kubectl rollout status deployment/kubernetes-dashboard -n kubernetes-dashboard --timeout=120s || true
@@ -110,23 +149,32 @@ jobs:
           kubectl proxy --port=46723 --address=0.0.0.0 --accept-hosts='^.*$' &
           sleep 3
 
-      # Step 12: Establish Live Public Cloudflare Tunnels for Ports 3000, 8080, and 46723
-      - name: "Establish Live Cloudflare Tunnels for Presentation"
+      # =====================================================================
+      # LIVE CLASSROOM DEMO ENDPOINTS & KEEP-ALIVE
+      # Establishes public HTTPS Cloudflare Tunnels for Stage 1, Stage 2, Stage 3, and Stage 4
+      # so students can interact with all live endpoints simultaneously during class.
+      # =====================================================================
+
+      # Step 13: Launch Cloudflare Tunnels for Ports 3000 (Docker App), 9000 (Docker Dashboard), 8080 (K8s App), and 46723 (K8s Dashboard)
+      - name: "Stage 4 - Step 13: Establish Live Cloudflare Tunnels for Presentation"
         run: |
           curl -L -s https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o /tmp/cloudflared
           chmod +x /tmp/cloudflared
           /tmp/cloudflared tunnel --url http://127.0.0.1:3000 > /tmp/t_docker.log 2>&1 &
+          sleep 3
+          /tmp/cloudflared tunnel --url http://127.0.0.1:9000 > /tmp/t_portainer.log 2>&1 &
           sleep 3
           /tmp/cloudflared tunnel --url http://127.0.0.1:8080 > /tmp/t_k8s.log 2>&1 &
           sleep 3
           /tmp/cloudflared tunnel --url http://127.0.0.1:46723 > /tmp/t_dash.log 2>&1 &
           sleep 5
           echo "DOCKER_URL=$(grep -o 'https://[-a-zA-Z0-9]*\.trycloudflare\.com' /tmp/t_docker.log | head -n 1 || echo '')" >> $GITHUB_ENV
+          echo "PORTAINER_URL=$(grep -o 'https://[-a-zA-Z0-9]*\.trycloudflare\.com' /tmp/t_portainer.log | head -n 1 || echo '')" >> $GITHUB_ENV
           echo "K8S_URL=$(grep -o 'https://[-a-zA-Z0-9]*\.trycloudflare\.com' /tmp/t_k8s.log | head -n 1 || echo '')" >> $GITHUB_ENV
           echo "DASH_URL=$(grep -o 'https://[-a-zA-Z0-9]*\.trycloudflare\.com' /tmp/t_dash.log | head -n 1 || echo '')" >> $GITHUB_ENV
 
-      # Step 13: Display Master Summary Table with Live Clickable URLs
-      - name: "Display Master Live Demo Endpoints Summary"
+      # Step 14: Display Master Summary Table with all live clickable HTTPS URLs for classroom presentation
+      - name: "Stage 4 - Step 14: Display Master Live Demo Endpoints Summary"
         run: |
           DASH_PATH="/api/v1/namespaces/kubernetes-dashboard/services/https:kubernetes-dashboard:/proxy/#/workloads?namespace=ci-cd-demo"
           PAGES_URL="${{ steps.deployment.outputs.page_url }}"
@@ -135,8 +183,9 @@ jobs:
           echo "🌐 MASTER LIVE CI/CD DEMO ENDPOINTS:"
           echo "1. Stage 0 (Web App): $PAGES_URL"
           echo "2. Stage 1 (Docker App): $DOCKER_URL"
-          echo "3. Stage 2 (K8s App): $K8S_URL"
-          echo "4. Stage 3 (K8s Dashboard): ${DASH_URL}${DASH_PATH}"
+          echo "3. Stage 2 (Docker Dashboard): $PORTAINER_URL"
+          echo "4. Stage 3 (K8s App): $K8S_URL"
+          echo "5. Stage 4 (K8s Dashboard): ${DASH_URL}${DASH_PATH}"
           echo "======================================================="
           
           echo "# 🚀 Master Live CI/CD Demo Endpoints" >> $GITHUB_STEP_SUMMARY
@@ -145,11 +194,12 @@ jobs:
           echo "|---|---|---|" >> $GITHUB_STEP_SUMMARY
           echo "| **Stage 0** | 📱 Plain Calc Web App | [🌐 GitHub Pages Live URL]($PAGES_URL) |" >> $GITHUB_STEP_SUMMARY
           echo "| **Stage 1** | 🐳 Standalone Docker App | [🌐 Click for Live Docker App]($DOCKER_URL) |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Stage 2** | ☸️ K8s Cluster Microservice | [🌐 Click for Live K8s App]($K8S_URL) |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Stage 3** | 📊 K8s Telemetry Dashboard | [🌐 Click for Live K8s Dashboard](${DASH_URL}${DASH_PATH}) |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Stage 2** | 📊 Docker Container Dashboard | [🌐 Click for Live Portainer Dashboard]($PORTAINER_URL) |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Stage 3** | ☸️ K8s Cluster Microservice | [🌐 Click for Live K8s App]($K8S_URL) |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Stage 4** | 📊 K8s Telemetry Dashboard | [🌐 Click for Live K8s Dashboard](${DASH_URL}${DASH_PATH}) |" >> $GITHUB_STEP_SUMMARY
 
-      # Step 14: Keep pipeline active for classroom presentation duration
-      - name: "Demo Keep-Alive Pause"
+      # Step 15: Keep the pipeline active for the selected classroom presentation duration (15, 30, or 60 minutes)
+      - name: "Stage 4 - Step 15: Demo Keep-Alive Pause"
         env:
           DEMO_DURATION: ${{ inputs.demo_duration }}
         run: |
