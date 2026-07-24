@@ -250,9 +250,18 @@ jobs:
           DEMO_DURATION: ${{ inputs.demo_duration }}
         run: |
           DURATION="${DEMO_DURATION:-15}"
+          DASH_PROXY_PATH="/api/v1/namespaces/kubernetes-dashboard/services/http:kubernetes-dashboard:/proxy/#/workloads?namespace=ci-cd-demo"
+          
           if [ "$DURATION" -gt 0 ]; then
             echo "======================================================="
             echo "⏱️ DEMO KEEP-ALIVE ACTIVE: Keeping all live public endpoints open for $DURATION minute(s)..."
+            echo "======================================================="
+            echo "🌐 ACTIVE LIVE DEMO ENDPOINTS:"
+            echo "1. 📱 GitHub Pages Web App: ${{ steps.deployment.outputs.page_url }}"
+            echo "2. 🐳 Standalone Render Cloud Docker: https://ceme-dc-se-ci-cd-k8s-demo.onrender.com"
+            echo "3. 🐳 Live Runner Docker Tunnel (Port 3000): $DOCKER_TUNNEL_URL"
+            echo "4. ☸️ Live K8s Microservice Tunnel (Port 8080): $K8S_TUNNEL_URL"
+            echo "5. 📊 Live K8s Dashboard Tunnel (Port 46723): ${DASHBOARD_TUNNEL_URL}${DASH_PROXY_PATH}"
             echo "======================================================="
             echo "" >> $GITHUB_STEP_SUMMARY
             echo "### ⏱️ Live Demo Keep-Alive Active" >> $GITHUB_STEP_SUMMARY
