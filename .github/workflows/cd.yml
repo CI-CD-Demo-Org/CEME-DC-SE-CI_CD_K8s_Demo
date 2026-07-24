@@ -8,6 +8,19 @@ on:
     types:
       - completed
   workflow_dispatch:
+    inputs:
+      demo_duration:
+        description: 'Demo Keep-Alive Duration in Minutes (0 = finish immediately)'
+        required: false
+        default: '15'
+        type: choice
+        options:
+          - '0'
+          - '5'
+          - '10'
+          - '15'
+          - '30'
+          - '60'
 
 # Minimum GitHub token permissions required to read code, write container packages, and publish to GitHub Pages
 permissions:
@@ -109,23 +122,38 @@ jobs:
           curl -f http://127.0.0.1:3000/
           curl -f http://127.0.0.1:3000/api/cluster/info
 
-      # Step 7: Output endpoint URL to GitHub Actions Job Summary and Console Logs
+      # Step 7: Trigger Render Cloud Deployment via Deploy Hook (Zero-Downtime Redeploy)
+      - name: Trigger Render Cloud Deployment
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -n "$RENDER_DEPLOY_HOOK" ]; then
+            echo "🚀 Triggering Render automated zero-downtime cloud redeployment..."
+            curl -s -X POST "$RENDER_DEPLOY_HOOK"
+            echo "Render deploy hook triggered successfully."
+          else
+            echo "::notice::RENDER_DEPLOY_HOOK_URL secret not configured. Skipping Render cloud trigger."
+          fi
+
+      # Step 8: Output endpoint URL to GitHub Actions Job Summary and Console Logs
       - name: Output Stage 1 Endpoint Summary
         run: |
           echo "======================================================="
           echo "🚀 STAGE 1 DEPLOYMENT ENDPOINTS:"
           echo "Standalone Docker URL: http://127.0.0.1:3000/"
+          echo "Live Render Cloud URL: https://ceme-dc-se-ci-cd-k8s-demo.onrender.com"
           echo "API Cluster Info Endpoint: http://127.0.0.1:3000/api/cluster/info"
           echo "======================================================="
           echo "### 🚀 Stage 1 Deployment Endpoint" >> $GITHUB_STEP_SUMMARY
           echo "- **Standalone Docker Container URL**: \`http://127.0.0.1:3000/\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Live Render Cloud URL**: https://ceme-dc-se-ci-cd-k8s-demo.onrender.com" >> $GITHUB_STEP_SUMMARY
           echo "- **API Cluster Info Endpoint**: \`http://127.0.0.1:3000/api/cluster/info\`" >> $GITHUB_STEP_SUMMARY
 
   # ==========================================
-  # STAGE 2: KinD Kubernetes Deployment (:8080)
+  # STAGE 2: KinD Kubernetes Automated Verification (:8080)
   # ==========================================
   cd-2-kind-deployment:
-    name: "Stage 2: KinD Kubernetes Microservice Deployment (Port 8080)"
+    name: "Stage 2: KinD Kubernetes Automated Verification (Port 8080)"
     needs: cd-1-docker-deployment # Sequential dependency: Stage 2 runs only after Stage 1 finishes successfully
     runs-on: ubuntu-latest
     steps:
@@ -194,10 +222,10 @@ jobs:
           echo "- **K8s Microservice API Endpoint**: \`http://127.0.0.1:8080/api/cluster/info\`" >> $GITHUB_STEP_SUMMARY
 
   # ==========================================
-  # STAGE 3: Kubernetes Telemetry & Dashboard (:46723)
+  # STAGE 3: Live Kubernetes Cluster, Telemetry & Dashboard Tunnels
   # ==========================================
   cd-3-cluster-dashboard:
-    name: "Stage 3: Kubernetes Telemetry & Dashboard (Port 46723)"
+    name: "Stage 3: Live K8s Microservice, Telemetry & Dashboard Tunnels"
     needs: cd-2-kind-deployment # Sequential dependency: Stage 3 runs after Stage 2 finishes successfully
     runs-on: ubuntu-latest
     steps:
@@ -205,46 +233,138 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      # Step 2: Create a dedicated KinD cluster ('ci-cd-demo-telemetry') for monitoring and telemetry demonstration
-      - name: Create Ephemeral KinD Kubernetes Cluster for Telemetry
+      # Step 2: Lowercase Repository Name
+      - name: Lowercase Repository Name
+        id: repo
+        run: echo "repo=${GITHUB_REPOSITORY,,}" >> $GITHUB_OUTPUT
+
+      # Step 3: Log in to GitHub Container Registry
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Step 4: Create a dedicated KinD cluster ('ci-cd-demo-telemetry') for monitoring and live demonstration
+      - name: Create Ephemeral KinD Kubernetes Cluster for Telemetry & Live Demo
         uses: helm/kind-action@v1.12.0
         with:
           cluster_name: ci-cd-demo-telemetry
           wait: 120s
 
-      # Step 3: Install official Kubernetes Web UI Dashboard manifests into the 'kubernetes-dashboard' namespace
+      # Step 5: Pull and Load Docker Image into KinD Cluster
+      - name: Pull and Load Docker Image into KinD Cluster
+        run: |
+          docker pull ghcr.io/${{ steps.repo.outputs.repo }}:latest
+          kind load docker-image ghcr.io/${{ steps.repo.outputs.repo }}:latest --name ci-cd-demo-telemetry
+
+      # Step 6: Deploy Application Microservice Manifests onto Cluster
+      - name: Deploy Application Microservice Manifests
+        run: |
+          kubectl apply -f k8s/namespace.yaml
+          kubectl apply -f k8s/deployment.yaml
+          kubectl apply -f k8s/service.yaml
+          kubectl apply -f k8s/ingress.yaml
+          kubectl rollout status deployment/calculator-deployment -n ci-cd-demo --timeout=120s
+
+      # Step 7: Forward Application Service to Port 8080 in background
+      - name: Forward K8s App Microservice to Port 8080
+        run: |
+          kubectl port-forward svc/calculator-service 8080:80 -n ci-cd-demo &
+          sleep 3
+
+      # Step 8: Install official Kubernetes Web UI Dashboard manifests into 'kubernetes-dashboard' namespace
       - name: Deploy Kubernetes Dashboard
         run: |
           kubectl apply -f https://raw.githubusercontent.com/kubernetes/dashboard/v2.7.0/aio/deploy/recommended.yaml
           kubectl rollout status deployment/kubernetes-dashboard -n kubernetes-dashboard --timeout=120s || true
 
-      # Step 4: Launch 'kubectl proxy' in the background to serve the Kubernetes Dashboard UI locally on port 46723
+      # Step 9: Launch 'kubectl proxy' in the background to serve Dashboard UI locally on port 46723
       - name: Expose Kubernetes Dashboard Proxy on Port 46723
         run: |
           kubectl proxy --port=46723 &
           sleep 3
           curl -s http://127.0.0.1:46723/api/v1/namespaces/kubernetes-dashboard/services/http:kubernetes-dashboard:/proxy/ || true
 
-      # Step 5: Dump telemetry data (cluster pods, services, node statuses) to text files for auditing and reporting
+      # Step 10: Create Live Cloudflare Public Tunnels for App (8080) and Dashboard (46723)
+      - name: Establish Cloudflare Public Tunnels for Live Demo
+        run: |
+          curl -L -s https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o /tmp/cloudflared
+          chmod +x /tmp/cloudflared
+          
+          # Launch Cloudflare tunnel for K8s Microservice App (Port 8080)
+          /tmp/cloudflared tunnel --url http://127.0.0.1:8080 > /tmp/tunnel_k8s.log 2>&1 &
+          
+          # Launch Cloudflare tunnel for K8s Telemetry Dashboard Proxy (Port 46723)
+          /tmp/cloudflared tunnel --url http://127.0.0.1:46723 > /tmp/tunnel_dash.log 2>&1 &
+          
+          sleep 6
+          
+          K8S_URL=$(grep -o 'https://[-a-zA-Z0-9]*\.trycloudflare\.com' /tmp/tunnel_k8s.log | head -n 1 || echo "")
+          DASH_URL=$(grep -o 'https://[-a-zA-Z0-9]*\.trycloudflare\.com' /tmp/tunnel_dash.log | head -n 1 || echo "")
+          
+          echo "K8S_TUNNEL_URL=$K8S_URL" >> $GITHUB_ENV
+          echo "DASHBOARD_TUNNEL_URL=$DASH_URL" >> $GITHUB_ENV
+
+      # Step 11: Dump telemetry data (cluster pods, services, node statuses) to text files for auditing
       - name: Generate Telemetry Summary Artifact
         run: |
           mkdir -p telemetry_output
           kubectl get all -A > telemetry_output/cluster_resources.txt
           kubectl get nodes -o wide > telemetry_output/cluster_nodes.txt
 
-      # Step 6: Upload cluster telemetry logs as a GitHub Actions build artifact ('k8s-telemetry-report') for student review
+      # Step 12: Upload cluster telemetry logs as a GitHub Actions build artifact
       - name: Upload Telemetry Report Artifact
         uses: actions/upload-artifact@v4
         with:
           name: k8s-telemetry-report
           path: telemetry_output/
 
-      # Step 7: Output dashboard endpoint URL to GitHub Actions Job Summary and Console Logs
-      - name: Output Stage 3 Telemetry Summary
+      # Step 13: Output Master Live Demo Endpoints Summary to GitHub Actions Job Summary
+      - name: Output Master Live Demo Endpoints Summary
         run: |
+          DASH_PROXY_PATH="/api/v1/namespaces/kubernetes-dashboard/services/http:kubernetes-dashboard:/proxy/#/workloads?namespace=ci-cd-demo"
           echo "======================================================="
-          echo "📊 STAGE 3 DEPLOYMENT ENDPOINT:"
-          echo "Telemetry Dashboard URL: http://127.0.0.1:46723/api/v1/namespaces/kubernetes-dashboard/services/http:kubernetes-dashboard:/proxy/#/workloads?namespace=ci-cd-demo"
+          echo "🌐 MASTER LIVE CI/CD DEMO ENDPOINTS:"
+          echo "1. GitHub Pages Web App: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/"
+          echo "2. Standalone Render Cloud Docker: https://ceme-dc-se-ci-cd-k8s-demo.onrender.com"
+          echo "3. Live K8s Microservice Tunnel: ${{ env.K8S_TUNNEL_URL }}"
+          echo "4. Live K8s Dashboard Tunnel: ${{ env.DASHBOARD_TUNNEL_URL }}${DASH_PROXY_PATH}"
           echo "======================================================="
-          echo "### 📊 Stage 3 Kubernetes Dashboard Endpoint" >> $GITHUB_STEP_SUMMARY
-          echo "- **Telemetry Dashboard URL**: \`http://127.0.0.1:46723/api/v1/namespaces/kubernetes-dashboard/services/http:kubernetes-dashboard:/proxy/#/workloads?namespace=ci-cd-demo\`" >> $GITHUB_STEP_SUMMARY
+          
+          echo "## 🚀 Master Live CI/CD Demo Endpoints" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Stage | Demo Target | Live Public Endpoint / URL |" >> $GITHUB_STEP_SUMMARY
+          echo "|---|---|---|" >> $GITHUB_STEP_SUMMARY
+          echo "| **Stage 0** | 📱 Plain Calc Web App | [GitHub Pages Live URL](https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/) |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Stage 1** | 🐳 Standalone Cloud Docker | [Render Live URL](https://ceme-dc-se-ci-cd-k8s-demo.onrender.com) |" >> $GITHUB_STEP_SUMMARY
+          
+          if [ -n "${{ env.K8S_TUNNEL_URL }}" ]; then
+            echo "| **Stage 2** | ☸️ K8s Cluster Microservice | [🌐 Click for Live K8s App](${{ env.K8S_TUNNEL_URL }}) |" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "| **Stage 2** | ☸️ K8s Cluster Microservice | Local Port 8080 (Tunnel initializing...) |" >> $GITHUB_STEP_SUMMARY
+          fi
+
+          if [ -n "${{ env.DASHBOARD_TUNNEL_URL }}" ]; then
+            echo "| **Stage 3** | 📊 K8s Telemetry Dashboard | [🌐 Click for Live K8s Dashboard](${{ env.DASHBOARD_TUNNEL_URL }}${DASH_PROXY_PATH}) |" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "| **Stage 3** | 📊 K8s Telemetry Dashboard | Local Port 46723 (Tunnel initializing...) |" >> $GITHUB_STEP_SUMMARY
+          fi
+
+      # Step 14: Demo Keep-Alive Pause
+      - name: Demo Keep-Alive Pause
+        env:
+          DEMO_DURATION: ${{ inputs.demo_duration || '15' }}
+        run: |
+          if [ "$DEMO_DURATION" -gt 0 ]; then
+            echo "======================================================="
+            echo "⏱️ DEMO KEEP-ALIVE ACTIVE: Keeping Live K8s App & Dashboard Tunnels open for $DEMO_DURATION minute(s)..."
+            echo "======================================================="
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "### ⏱️ Live Demo Keep-Alive Active" >> $GITHUB_STEP_SUMMARY
+            echo "The Live K8s Microservice and K8s Dashboard tunnels will remain **active for $DEMO_DURATION minute(s)** for live classroom presentation." >> $GITHUB_STEP_SUMMARY
+            sleep $(( DEMO_DURATION * 60 ))
+          else
+            echo "Demo Keep-Alive set to 0. Pipeline completing immediately."
+          fi
