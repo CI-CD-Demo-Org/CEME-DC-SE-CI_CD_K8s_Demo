@@ -26,10 +26,10 @@ concurrency:
 jobs:
   # =========================================================================
   # SINGLE-RUNNER EDUCATIONAL CI/CD PIPELINE & LIVE CLASSROOM DEMO
-  # Executes Stage 0 through Stage 4 sequentially on one single runner VM.
+  # Executes Stage 0 through Stage 5 sequentially on one single runner VM.
   # =========================================================================
   educational-cd-pipeline:
-    name: "Educational CI/CD Pipeline (Stage 0 to Stage 4)"
+    name: "Educational CI/CD Pipeline (Stage 0 to Stage 5)"
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -150,13 +150,14 @@ jobs:
           sleep 3
 
       # =====================================================================
-      # LIVE CLASSROOM DEMO ENDPOINTS & KEEP-ALIVE
-      # Establishes public HTTPS Cloudflare Tunnels for Stage 1, Stage 2, Stage 3, and Stage 4
-      # so students can interact with all live endpoints simultaneously during class.
+      # STAGE 5: Live Classroom Demo Endpoints & Keep-Alive Tunnels
+      # Meaning: Establishes public HTTPS Cloudflare Tunnels for Stage 1, Stage 2,
+      # Stage 3, and Stage 4 so students can interact with all live endpoints
+      # simultaneously during class.
       # =====================================================================
 
       # Step 13: Launch Cloudflare Tunnels for Ports 3000 (Docker App), 9000 (Docker Dashboard), 8080 (K8s App), and 46723 (K8s Dashboard)
-      - name: "Stage 4 - Step 13: Establish Live Cloudflare Tunnels for Presentation"
+      - name: "Stage 5 - Step 13: Establish Live Cloudflare Tunnels for Presentation"
         run: |
           curl -L -s https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o /tmp/cloudflared
           chmod +x /tmp/cloudflared
@@ -174,7 +175,7 @@ jobs:
           echo "DASH_URL=$(grep -o 'https://[-a-zA-Z0-9]*\.trycloudflare\.com' /tmp/t_dash.log | head -n 1 || echo '')" >> $GITHUB_ENV
 
       # Step 14: Display Master Summary Table with all live clickable HTTPS URLs for classroom presentation
-      - name: "Stage 4 - Step 14: Display Master Live Demo Endpoints Summary"
+      - name: "Stage 5 - Step 14: Display Master Live Demo Endpoints Summary"
         run: |
           DASH_PATH="/api/v1/namespaces/kubernetes-dashboard/services/https:kubernetes-dashboard:/proxy/#/workloads?namespace=ci-cd-demo"
           PAGES_URL="${{ steps.deployment.outputs.page_url }}"
@@ -199,7 +200,7 @@ jobs:
           echo "| **Stage 4** | 📊 K8s Telemetry Dashboard | [🌐 Click for Live K8s Dashboard](${DASH_URL}${DASH_PATH}) |" >> $GITHUB_STEP_SUMMARY
 
       # Step 15: Keep the pipeline active for the selected classroom presentation duration (15, 30, or 60 minutes)
-      - name: "Stage 4 - Step 15: Demo Keep-Alive Pause"
+      - name: "Stage 5 - Step 15: Demo Keep-Alive Pause"
         env:
           DEMO_DURATION: ${{ inputs.demo_duration }}
         run: |
