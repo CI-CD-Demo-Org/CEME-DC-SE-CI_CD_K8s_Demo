@@ -137,12 +137,12 @@ jobs:
           kubectl apply -f https://raw.githubusercontent.com/kubernetes/dashboard/v2.7.0/aio/deploy/recommended.yaml
           kubectl rollout status deployment/kubernetes-dashboard -n kubernetes-dashboard --timeout=120s || true
 
-      # Step 15: STAGE 3 - Forward Kubernetes Dashboard Proxy to Port 46723
+      # Step 15: STAGE 3 - Forward Kubernetes Dashboard Proxy to Port 46723 (Using HTTPS backend path)
       - name: "Stage 3: Expose Kubernetes Dashboard Proxy on Port 46723"
         run: |
           kubectl proxy --port=46723 --address=0.0.0.0 --accept-hosts='^.*$' &
-          sleep 3
-          curl -s http://127.0.0.1:46723/api/v1/namespaces/kubernetes-dashboard/services/http:kubernetes-dashboard:/proxy/ || true
+          sleep 4
+          curl -s http://127.0.0.1:46723/api/v1/namespaces/kubernetes-dashboard/services/https:kubernetes-dashboard:/proxy/ || true
 
       # Step 16: ESTABLISH LIVE CLOUDFLARE PUBLIC TUNNELS FOR ALL 3 PORTS (3000, 8080, 46723)
       - name: "Establish Live Cloudflare Tunnels for Ports 3000, 8080 & 46723"
@@ -208,7 +208,7 @@ jobs:
       # Step 19: Output Master Live Demo Endpoints Summary Table to GitHub Step Summary
       - name: Output Master Live Demo Endpoints Summary
         run: |
-          DASH_PROXY_PATH="/api/v1/namespaces/kubernetes-dashboard/services/http:kubernetes-dashboard:/proxy/#/workloads?namespace=ci-cd-demo"
+          DASH_PROXY_PATH="/api/v1/namespaces/kubernetes-dashboard/services/https:kubernetes-dashboard:/proxy/#/workloads?namespace=ci-cd-demo"
           PAGES_URL="${{ steps.deployment.outputs.page_url }}"
           
           echo "======================================================="
@@ -250,7 +250,7 @@ jobs:
           DEMO_DURATION: ${{ inputs.demo_duration }}
         run: |
           DURATION="${DEMO_DURATION:-15}"
-          DASH_PROXY_PATH="/api/v1/namespaces/kubernetes-dashboard/services/http:kubernetes-dashboard:/proxy/#/workloads?namespace=ci-cd-demo"
+          DASH_PROXY_PATH="/api/v1/namespaces/kubernetes-dashboard/services/https:kubernetes-dashboard:/proxy/#/workloads?namespace=ci-cd-demo"
           
           if [ "$DURATION" -gt 0 ]; then
             echo "======================================================="
