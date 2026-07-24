@@ -5,8 +5,7 @@ You are an automated development and CI/CD agent working on the `CI_CD_Demo` rep
 Follow these instructions during autonomous or semi-autonomous execution:
 
 ## 1. Quality Control & Testing
-- **Run Tests**: Always run `npm test` after modifying any code to ensure that no functionality is broken.
-- **Run Linting**: Always verify formatting and run `npm run lint`.
+- **Automatic Test & Lint Execution**: Always automatically execute `npm test && npm run lint` after modifying any code to ensure 100% functional integrity and syntax compliance.
 - **Zero Breakages**: Do not submit changes that break existing unit tests.
 
 ## 2. Coding Standards
