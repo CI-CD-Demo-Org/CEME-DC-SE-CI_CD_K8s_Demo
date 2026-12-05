@@ -24,7 +24,7 @@ spec:
     spec:
       containers:
       - name: calculator
-        image: ghcr.io/ceme-dc-se/ceme-dc-se-ci_cd_k8s_demo:latest
+        image: ghcr.io/ci-cd-demo-org/ceme-dc-se-ci_cd_k8s_demo:latest
         imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 3000

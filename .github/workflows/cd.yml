@@ -132,7 +132,7 @@ jobs:
         run: |
           kind load docker-image ghcr.io/${{ steps.repo.outputs.repo }}:latest --name ci-cd-demo-cluster
           kubectl apply -f k8s/namespace.yaml
-          kubectl apply -f k8s/deployment.yaml
+          sed "s|image: ghcr\.io/.*|image: ghcr.io/${{ steps.repo.outputs.repo }}:latest|" k8s/deployment.yaml | kubectl apply -f -
           kubectl apply -f k8s/service.yaml
           kubectl rollout status deployment/calculator-deployment -n ci-cd-demo --timeout=120s
           kubectl port-forward svc/calculator-service 8080:80 -n ci-cd-demo &
