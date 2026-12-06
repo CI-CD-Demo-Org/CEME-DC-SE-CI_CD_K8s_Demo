@@ -88,7 +88,7 @@ case "$cmd" in
     rm -f "$log"
     run_quiet kubectl apply -f k8s/service.yaml
     run_quiet kubectl rollout status deployment/calculator-deployment -n ci-cd-demo --timeout=120s
-    kubectl port-forward svc/calculator-service 8080:80 -n ci-cd-demo > /tmp/pf_k8s.log 2>&1 &
+    nohup kubectl port-forward svc/calculator-service 8080:80 -n ci-cd-demo </dev/null > /tmp/pf_k8s.log 2>&1 &
     sleep 3
     echo "✅ Kubernetes microservice ready on http://127.0.0.1:8080/ (3/3 pods)"
     ;;
@@ -97,22 +97,25 @@ case "$cmd" in
     run_quiet kubectl apply -f https://raw.githubusercontent.com/kubernetes/dashboard/v2.7.0/aio/deploy/recommended.yaml
     kubectl rollout status deployment/kubernetes-dashboard -n kubernetes-dashboard --timeout=120s > /dev/null 2>&1 || true
     kubectl patch deployment kubernetes-dashboard -n kubernetes-dashboard --type='json' \
-      -p='[{"op": "add", "path": "/spec/template/spec/containers/0/args/-", "value": "--enable-skip-login"}]' > /dev/null 2>&1 || true
+      -p='[{"op": "add", "path": "/spec/template/spec/containers/0/args/-", "value": "--enable-skip-login"},{"op": "add", "path": "/spec/template/spec/containers/0/args/-", "value": "--disable-settings-authorizer"}]' > /dev/null 2>&1 || true
+    kubectl patch configmap kubernetes-dashboard-settings -n kubernetes-dashboard --type='merge' \
+      -p='{"data":{"_global":"{\"defaultNamespace\":\"ci-cd-demo\"}"}}' > /dev/null 2>&1 || true
     kubectl create clusterrolebinding dashboard-skip-access --clusterrole=cluster-admin \
       --serviceaccount=kubernetes-dashboard:kubernetes-dashboard > /dev/null 2>&1 || true
     run_quiet kubectl rollout restart deployment/kubernetes-dashboard -n kubernetes-dashboard
-    kubectl proxy --port=46723 --address=0.0.0.0 --accept-hosts='^.*$' > /tmp/k8s_proxy.log 2>&1 &
+    kubectl rollout status deployment/kubernetes-dashboard -n kubernetes-dashboard --timeout=120s > /dev/null 2>&1 || true
+    nohup kubectl proxy --port=46723 --address=0.0.0.0 --accept-hosts='^.*$' </dev/null > /tmp/k8s_proxy.log 2>&1 &
     sleep 3
-    echo "✅ Kubernetes Dashboard ready on port 46723"
+    echo "✅ Kubernetes Dashboard ready on port 46723 (default namespace: ci-cd-demo)"
     ;;
 
   tunnels-up)
     run_quiet curl -fL -s https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o /tmp/cloudflared
     chmod +x /tmp/cloudflared
-    /tmp/cloudflared tunnel --protocol http2 --url http://127.0.0.1:3000 > /tmp/t_docker.log 2>&1 &
-    /tmp/cloudflared tunnel --protocol http2 --url http://127.0.0.1:9000 > /tmp/t_portainer.log 2>&1 &
-    /tmp/cloudflared tunnel --protocol http2 --url http://127.0.0.1:8080 > /tmp/t_k8s.log 2>&1 &
-    /tmp/cloudflared tunnel --protocol http2 --url http://127.0.0.1:46723 > /tmp/t_dash.log 2>&1 &
+    nohup /tmp/cloudflared tunnel --protocol http2 --url http://127.0.0.1:3000 </dev/null > /tmp/t_docker.log 2>&1 &
+    nohup /tmp/cloudflared tunnel --protocol http2 --url http://127.0.0.1:9000 </dev/null > /tmp/t_portainer.log 2>&1 &
+    nohup /tmp/cloudflared tunnel --protocol http2 --url http://127.0.0.1:8080 </dev/null > /tmp/t_k8s.log 2>&1 &
+    nohup /tmp/cloudflared tunnel --protocol http2 --url http://127.0.0.1:46723 </dev/null > /tmp/t_dash.log 2>&1 &
     echo "DOCKER_URL=$(wait_for_tunnel /tmp/t_docker.log)" >> "$GITHUB_ENV"
     echo "PORTAINER_URL=$(wait_for_tunnel /tmp/t_portainer.log)" >> "$GITHUB_ENV"
     echo "K8S_URL=$(wait_for_tunnel /tmp/t_k8s.log)" >> "$GITHUB_ENV"
@@ -130,13 +133,13 @@ EOF
 
     run_quiet curl -fL -s https://github.com/tsl0922/ttyd/releases/latest/download/ttyd.x86_64 -o /tmp/ttyd
     chmod +x /tmp/ttyd
-    /tmp/ttyd -p 7681 -W -c "admin:admin12345678" bash > /tmp/ttyd.log 2>&1 &
+    nohup /tmp/ttyd -P 20 -p 7681 -W -c "admin:admin12345678" bash -l </dev/null > /tmp/ttyd.log 2>&1 &
     for _ in $(seq 1 10); do
       curl -s -o /dev/null http://127.0.0.1:7681/ && break
       sleep 1
     done
 
-    /tmp/cloudflared tunnel --protocol http2 --url http://127.0.0.1:7681 > /tmp/t_term.log 2>&1 &
+    nohup /tmp/cloudflared tunnel --protocol http2 --url http://127.0.0.1:7681 </dev/null > /tmp/t_term.log 2>&1 &
     TERMINAL_URL=$(wait_for_tunnel /tmp/t_term.log)
     echo "TERMINAL_URL=$TERMINAL_URL" >> "$GITHUB_ENV"
     if [ -n "$TERMINAL_URL" ]; then
