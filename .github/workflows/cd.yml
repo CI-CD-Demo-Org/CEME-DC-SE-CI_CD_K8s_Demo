@@ -88,18 +88,23 @@ jobs:
       # Step 7: Build the application container image from ./Dockerfile and push it to ghcr.io
       - name: "Stage 1 - Step 7: Build & Push Docker Image to GHCR"
         uses: docker/build-push-action@v6
+        env:
+          DOCKER_BUILD_SUMMARY: false
         with:
           context: .
           file: ./Dockerfile
           push: true
+          provenance: false
           tags: ghcr.io/${{ steps.repo.outputs.repo }}:latest
 
       # Step 8: Start the standalone Docker container locally on port 3000 and run curl health check
       - name: "Stage 1 - Step 8: Launch Standalone Docker Container (Port 3000)"
         run: |
-          docker run -d -p 3000:3000 --name standalone-calc ghcr.io/${{ steps.repo.outputs.repo }}:latest
+          docker pull -q ghcr.io/${{ steps.repo.outputs.repo }}:latest > /dev/null
+          docker run -d -p 3000:3000 --name standalone-calc ghcr.io/${{ steps.repo.outputs.repo }}:latest > /dev/null
           sleep 3
-          curl -f http://127.0.0.1:3000/
+          curl -sf http://127.0.0.1:3000/ > /dev/null
+          echo "✅ Standalone Docker app running on http://127.0.0.1:3000/"
 
       # =====================================================================
       # STAGE 2: Docker Container Telemetry & Visualization Dashboard (Port 9000)
@@ -111,10 +116,11 @@ jobs:
       - name: "Stage 2 - Step 9: Deploy Portainer Docker Visualization Dashboard (Port 9000)"
         run: |
           docker rm -f portainer-demo 2>/dev/null || true
-          docker run -d -p 9000:9000 --name portainer-demo --restart=always -v /var/run/docker.sock:/var/run/docker.sock portainer/portainer-ce:latest --http-enabled --admin-password='$2b$10$tMQQNgmy.gtpNqbpNtM6bOcjCkGunoqIeMieksE3Cscfs1izFw2O6'
+          docker pull -q portainer/portainer-ce:latest > /dev/null
+          docker run -d -p 9000:9000 --name portainer-demo --restart=always -v /var/run/docker.sock:/var/run/docker.sock portainer/portainer-ce:latest --http-enabled --admin-password='$2b$10$tMQQNgmy.gtpNqbpNtM6bOcjCkGunoqIeMieksE3Cscfs1izFw2O6' > /dev/null
           for i in $(seq 1 15); do
             if curl -sf http://127.0.0.1:9000/ > /dev/null; then
-              echo "✅ Portainer is ready on http://127.0.0.1:9000/"
+              echo "✅ Portainer ready on http://127.0.0.1:9000/"
               break
             fi
             sleep 2
@@ -142,13 +148,16 @@ jobs:
       # Step 11: Import Docker image into KinD cluster nodes and apply declarative YAML manifests
       - name: "Stage 3 - Step 11: Deploy Kubernetes Microservice (Port 8080)"
         run: |
+          echo "::group::KinD image load & manifest apply"
           kind load docker-image ghcr.io/${{ steps.repo.outputs.repo }}:latest --name ci-cd-demo-cluster
           kubectl apply -f k8s/namespace.yaml
           sed "s|image: ghcr\.io/.*|image: ghcr.io/${{ steps.repo.outputs.repo }}:latest|" k8s/deployment.yaml | kubectl apply -f -
           kubectl apply -f k8s/service.yaml
+          echo "::endgroup::"
           kubectl rollout status deployment/calculator-deployment -n ci-cd-demo --timeout=120s
           kubectl port-forward svc/calculator-service 8080:80 -n ci-cd-demo > /tmp/pf_k8s.log 2>&1 &
           sleep 3
+          echo "✅ Kubernetes microservice ready on http://127.0.0.1:8080/"
 
       # =====================================================================
       # STAGE 4: Kubernetes Infrastructure Telemetry & Web Dashboard (Port 46723)
@@ -159,13 +168,16 @@ jobs:
       # Step 12: Deploy Kubernetes Web UI Dashboard with 1-click Skip login and cluster-admin rights
       - name: "Stage 4 - Step 12: Deploy Kubernetes Web UI Dashboard (Port 46723)"
         run: |
+          echo "::group::Kubernetes Dashboard setup"
           kubectl apply -f https://raw.githubusercontent.com/kubernetes/dashboard/v2.7.0/aio/deploy/recommended.yaml
           kubectl rollout status deployment/kubernetes-dashboard -n kubernetes-dashboard --timeout=120s || true
           kubectl patch deployment kubernetes-dashboard -n kubernetes-dashboard --type='json' -p='[{"op": "add", "path": "/spec/template/spec/containers/0/args/-", "value": "--enable-skip-login"}]' || true
           kubectl create clusterrolebinding dashboard-skip-access --clusterrole=cluster-admin --serviceaccount=kubernetes-dashboard:kubernetes-dashboard || true
           kubectl rollout restart deployment/kubernetes-dashboard -n kubernetes-dashboard
+          echo "::endgroup::"
           kubectl proxy --port=46723 --address=0.0.0.0 --accept-hosts='^.*$' > /tmp/k8s_proxy.log 2>&1 &
           sleep 3
+          echo "✅ Kubernetes Dashboard ready on port 46723"
 
       # =====================================================================
       # STAGE 5: Live Classroom Demo Endpoints & Keep-Alive Tunnels
@@ -237,74 +249,67 @@ jobs:
 
           echo "TERMINAL_URL=$TERMINAL_URL" >> $GITHUB_ENV
 
-          echo "======================================================="
-          echo "💻 INTERACTIVE RUNNER WEB TERMINAL:"
-          echo "URL: $TERMINAL_URL"
-          echo "Login: admin / admin12345678"
-          echo "Tip: Type 'stop-demo' in the terminal to end the keep-alive cleanly."
-          echo "======================================================="
-
-          if [ -z "$TERMINAL_URL" ]; then
+          if [ -n "$TERMINAL_URL" ]; then
+            echo "✅ Interactive Web Terminal ready (URL printed in Step 16)"
+          else
             echo "⚠️ Failed to obtain Cloudflare Tunnel URL for Web Terminal. Logs:"
             cat /tmp/t_term.log || true
           fi
 
-      # Step 15: Display Master Summary Table with all live clickable HTTPS URLs for classroom presentation
-      - name: "Stage 5 - Step 15: Display Master Live Demo Endpoints Summary"
+      # Step 15: Record permanent deployment artifacts (GitHub Pages & GHCR) in the post-run Summary tab
+      - name: "Stage 5 - Step 15: Record Permanent Deployment Summary"
         run: |
-          DASH_PATH="/api/v1/namespaces/kubernetes-dashboard/services/https:kubernetes-dashboard:/proxy/#/workloads?namespace=ci-cd-demo"
           PAGES_URL="${{ steps.deployment.outputs.page_url }}"
+          IMAGE_REF="ghcr.io/${{ steps.repo.outputs.repo }}:latest"
 
-          echo "======================================================="
-          echo "🌐 MASTER LIVE CI/CD DEMO ENDPOINTS:"
-          echo "1. Stage 0 (Web App): $PAGES_URL"
-          echo "2. Stage 1 (Docker App): $DOCKER_URL"
-          echo "3. Stage 2 (Docker Dashboard): $PORTAINER_URL"
-          echo "4. Stage 3 (K8s App): $K8S_URL"
-          echo "5. Stage 4 (K8s Dashboard): ${DASH_URL}${DASH_PATH}"
-          if [ -n "$TERMINAL_URL" ]; then
-            echo "6. Stage 5 (Web Terminal): $TERMINAL_URL (Login: admin / admin12345678)"
-          fi
-          echo "======================================================="
-
-          echo "# 🚀 Master Live CI/CD Demo Endpoints" >> $GITHUB_STEP_SUMMARY
+          echo "# 🚀 Permanent Deployment Artifacts" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| Stage | Demo Target | Live Public Endpoint / URL |" >> $GITHUB_STEP_SUMMARY
-          echo "|---|---|---|" >> $GITHUB_STEP_SUMMARY
-          echo "| **Stage 0** | 📱 Plain Calc Web App | [🌐 GitHub Pages Live URL]($PAGES_URL) |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Stage 1** | 🐳 Standalone Docker App | [🌐 Click for Live Docker App]($DOCKER_URL) |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Stage 2** | 📊 Docker Container Dashboard | [🌐 Click for Live Portainer Dashboard]($PORTAINER_URL) *(Login: \`admin\` / \`admin12345678\`)* |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Stage 3** | ☸️ K8s Cluster Microservice | [🌐 Click for Live K8s App]($K8S_URL) |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Stage 4** | 📊 K8s Telemetry Dashboard | [🌐 Click for Live K8s Dashboard](${DASH_URL}${DASH_PATH}) |" >> $GITHUB_STEP_SUMMARY
-          if [ -n "$TERMINAL_URL" ]; then
-            echo "| **Stage 5** | 💻 Interactive Runner Web Terminal | [🌐 Click for Live Web Terminal]($TERMINAL_URL) *(Login: \`admin\` / \`admin12345678\`)* |" >> $GITHUB_STEP_SUMMARY
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "> 💡 **Tip:** To finish the demo early with a green ✅ status, open the **Live Web Terminal** and type \`stop-demo\` (or click **Cancel workflow** in GitHub Actions)." >> $GITHUB_STEP_SUMMARY
-          fi
+          echo "| Target | Location |" >> $GITHUB_STEP_SUMMARY
+          echo "|---|---|" >> $GITHUB_STEP_SUMMARY
+          echo "| **Stage 0 — GitHub Pages Web App** | [🌐 $PAGES_URL]($PAGES_URL) |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Stage 1 — GHCR Docker Image** | \`$IMAGE_REF\` |" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "> ℹ️ Temporary Cloudflare Tunnel links (Stages 1–5) are displayed live in **Step 16** while the demo is running and expire automatically when the job finishes." >> $GITHUB_STEP_SUMMARY
+          echo "✅ Permanent deployment summary recorded"
 
-      # Step 16: Keep the pipeline active until 'stop-demo' is run or the safety timer expires
-      - name: "Stage 5 - Step 16: Demo Keep-Alive Loop"
+      # Step 16: Display all live demo endpoints directly on screen and keep runner alive until 'stop-demo' or timer expiry
+      - name: "Stage 5 - Step 16: Live Demo Endpoints & Keep-Alive"
         env:
           DEMO_DURATION: ${{ inputs.demo_duration }}
         run: |
+          DASH_PATH="/api/v1/namespaces/kubernetes-dashboard/services/https:kubernetes-dashboard:/proxy/#/workloads?namespace=ci-cd-demo"
+          PAGES_URL="${{ steps.deployment.outputs.page_url }}"
           DURATION="${DEMO_DURATION:-15}"
           rm -f /tmp/stop-demo
+
+          echo "======================================================="
+          echo "🌐 LIVE DEMO ENDPOINTS (active while this step runs)"
+          echo "======================================================="
+          echo "Stage 0 — Web App (Permanent):  $PAGES_URL"
+          echo "Stage 1 — Docker App:           $DOCKER_URL"
+          echo "Stage 2 — Portainer Dashboard:  $PORTAINER_URL"
+          echo "          (Login: admin / admin12345678)"
+          echo "Stage 3 — K8s Microservice:     $K8S_URL"
+          echo "Stage 4 — K8s Dashboard:        ${DASH_URL}${DASH_PATH}"
+          if [ -n "$TERMINAL_URL" ]; then
+            echo "Stage 5 — Live Web Terminal:    $TERMINAL_URL"
+            echo "          (Login: admin / admin12345678)"
+          fi
+          echo "======================================================="
+
           if [ "$DURATION" -gt 0 ]; then
             END_TIME=$(( $(date +%s) + DURATION * 60 ))
-            echo "======================================================="
-            echo "⏱️ DEMO KEEP-ALIVE ACTIVE: Keeping endpoints & runner open for up to $DURATION minute(s)..."
-            echo "======================================================="
-            echo "To finish early with a green ✅ status, run 'stop-demo' in the Live Web Terminal (or click 'Cancel workflow')."
+            echo "⏱️ Keep-alive active for up to ${DURATION} min. Type 'stop-demo' in the Live Web Terminal (or click 'Cancel workflow') to finish early."
             TICK=0
             while [ $(date +%s) -lt $END_TIME ] && [ ! -f /tmp/stop-demo ]; do
-              if [ $(( TICK % 6 )) -eq 0 ]; then
+              if [ $TICK -gt 0 ] && [ $(( TICK % 60 )) -eq 0 ]; then
                 REMAINING=$(( (END_TIME - $(date +%s)) / 60 ))
-                echo "[$(date +'%H:%M:%S')] 🟢 Runner & Interactive Terminal active (${REMAINING} min remaining; type 'stop-demo' in terminal to end early)..."
+                echo "[$(date +'%H:%M:%S')] 🟢 Demo active (~${REMAINING} min remaining; type 'stop-demo' in terminal to end early)"
               fi
               sleep 5
               TICK=$(( TICK + 1 ))
             done
             if [ -f /tmp/stop-demo ]; then
-              echo "🛑 Stop signal received via 'stop-demo'. Ending demo keep-alive cleanly!"
+              echo "🛑 Stop signal received via 'stop-demo'. Ending demo cleanly!"
             fi
           fi
