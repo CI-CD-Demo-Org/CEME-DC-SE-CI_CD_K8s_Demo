@@ -15,18 +15,32 @@ run_quiet() {
   rm -f "$log"
 }
 
-wait_for_tunnel() {
-  local log_file="$1"
+start_tunnel() {
+  local port="$1"
+  local log_file="$2"
+  local out_var="$3"
   local url=""
-  for _ in $(seq 1 20); do
-    url=$(grep -o 'https://[-a-zA-Z0-9]*\.trycloudflare\.com' "$log_file" | grep -v 'api\.trycloudflare\.com' | head -n 1 || true)
-    if [ -n "$url" ]; then
-      echo "$url"
-      return 0
-    fi
-    sleep 1
+  local pid=""
+  printf -v "$out_var" '%s' ""
+  for _ in 1 2 3; do
+    rm -f "$log_file"
+    nohup /tmp/cloudflared tunnel --protocol http2 --url "http://127.0.0.1:${port}" </dev/null > "$log_file" 2>&1 &
+    pid=$!
+    for _ in $(seq 1 15); do
+      url=$(grep -o 'https://[-a-zA-Z0-9]*\.trycloudflare\.com' "$log_file" | grep -v 'api\.trycloudflare\.com' | head -n 1 || true)
+      if [ -n "$url" ]; then
+        printf -v "$out_var" '%s' "$url"
+        return 0
+      fi
+      if ! kill -0 "$pid" 2>/dev/null; then
+        break
+      fi
+      sleep 1
+    done
+    kill "$pid" 2>/dev/null || true
+    sleep 3
   done
-  echo ""
+  return 1
 }
 
 cmd="${1:-}"
@@ -112,15 +126,34 @@ case "$cmd" in
   tunnels-up)
     run_quiet curl -fL -s https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o /tmp/cloudflared
     chmod +x /tmp/cloudflared
-    nohup /tmp/cloudflared tunnel --protocol http2 --url http://127.0.0.1:3000 </dev/null > /tmp/t_docker.log 2>&1 &
-    nohup /tmp/cloudflared tunnel --protocol http2 --url http://127.0.0.1:9000 </dev/null > /tmp/t_portainer.log 2>&1 &
-    nohup /tmp/cloudflared tunnel --protocol http2 --url http://127.0.0.1:8080 </dev/null > /tmp/t_k8s.log 2>&1 &
-    nohup /tmp/cloudflared tunnel --protocol http2 --url http://127.0.0.1:46723 </dev/null > /tmp/t_dash.log 2>&1 &
-    echo "DOCKER_URL=$(wait_for_tunnel /tmp/t_docker.log)" >> "$GITHUB_ENV"
-    echo "PORTAINER_URL=$(wait_for_tunnel /tmp/t_portainer.log)" >> "$GITHUB_ENV"
-    echo "K8S_URL=$(wait_for_tunnel /tmp/t_k8s.log)" >> "$GITHUB_ENV"
-    echo "DASH_URL=$(wait_for_tunnel /tmp/t_dash.log)" >> "$GITHUB_ENV"
-    echo "✅ Cloudflare tunnels active (4/4)"
+
+    start_tunnel 3000 /tmp/t_docker.log DOCKER_URL || true
+    sleep 2
+    start_tunnel 9000 /tmp/t_portainer.log PORTAINER_URL || true
+    sleep 2
+    start_tunnel 8080 /tmp/t_k8s.log K8S_URL || true
+    sleep 2
+    start_tunnel 46723 /tmp/t_dash.log DASH_URL || true
+
+    echo "DOCKER_URL=$DOCKER_URL" >> "$GITHUB_ENV"
+    echo "PORTAINER_URL=$PORTAINER_URL" >> "$GITHUB_ENV"
+    echo "K8S_URL=$K8S_URL" >> "$GITHUB_ENV"
+    echo "DASH_URL=$DASH_URL" >> "$GITHUB_ENV"
+
+    READY=0
+    for u in "$DOCKER_URL" "$PORTAINER_URL" "$K8S_URL" "$DASH_URL"; do
+      [ -n "$u" ] && READY=$(( READY + 1 ))
+    done
+    echo "✅ Cloudflare tunnels active (${READY}/4)"
+    if [ "$READY" -lt 4 ]; then
+      echo "⚠️ One or more tunnels failed to obtain a URL:"
+      for f in /tmp/t_docker.log /tmp/t_portainer.log /tmp/t_k8s.log /tmp/t_dash.log; do
+        if ! grep -q 'trycloudflare\.com' "$f" 2>/dev/null; then
+          echo "--- $f ---"
+          tail -n 10 "$f" || true
+        fi
+      done
+    fi
     ;;
 
   terminal-up)
@@ -139,14 +172,14 @@ EOF
       sleep 1
     done
 
-    nohup /tmp/cloudflared tunnel --protocol http2 --url http://127.0.0.1:7681 </dev/null > /tmp/t_term.log 2>&1 &
-    TERMINAL_URL=$(wait_for_tunnel /tmp/t_term.log)
+    sleep 2
+    start_tunnel 7681 /tmp/t_term.log TERMINAL_URL || true
     echo "TERMINAL_URL=$TERMINAL_URL" >> "$GITHUB_ENV"
     if [ -n "$TERMINAL_URL" ]; then
       echo "✅ Interactive Web Terminal ready"
     else
       echo "⚠️ Failed to obtain Cloudflare Tunnel URL for Web Terminal:"
-      cat /tmp/t_term.log || true
+      tail -n 10 /tmp/t_term.log || true
     fi
     ;;
 
@@ -178,7 +211,11 @@ EOF
     echo "Stage 2 — Portainer Dashboard:  ${PORTAINER_URL:-}"
     echo "          (Login: admin / admin12345678)"
     echo "Stage 3 — K8s Microservice:     ${K8S_URL:-}"
-    echo "Stage 4 — K8s Dashboard:        ${DASH_URL:-}${DASH_PATH}"
+    if [ -n "${DASH_URL:-}" ]; then
+      echo "Stage 4 — K8s Dashboard:        ${DASH_URL}${DASH_PATH}"
+    else
+      echo "Stage 4 — K8s Dashboard:        (tunnel unavailable)"
+    fi
     if [ -n "${TERMINAL_URL:-}" ]; then
       echo "Stage 5 — Live Web Terminal:    ${TERMINAL_URL}"
       echo "          (Login: admin / admin12345678)"
